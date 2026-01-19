@@ -1,0 +1,67 @@
+# Kustomization for local Kind cluster deployment
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: flyte
+
+resources:
+  - ../../base
+
+# Patch services to use NodePort for local access
+patches:
+  # FlyteAdmin NodePort
+  - patch: |
+      - op: replace
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30088
+      - op: add
+        path: /spec/ports/1/nodePort
+        value: 30089
+    target:
+      kind: Service
+      name: flyte-admin
+
+  # FlyteConsole NodePort
+  - patch: |
+      - op: replace
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30080
+    target:
+      kind: Service
+      name: flyte-console
+
+  # MinIO NodePort
+  - patch: |
+      - op: replace
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30900
+      - op: add
+        path: /spec/ports/1/nodePort
+        value: 30901
+    target:
+      kind: Service
+      name: flyte-minio
+
+  # PostgreSQL NodePort
+  - patch: |
+      - op: replace
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30432
+    target:
+      kind: Service
+      name: flyte-postgres
+
+commonLabels:
+  environment: local

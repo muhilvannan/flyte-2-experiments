@@ -1,0 +1,212 @@
+# Flyte 2 Local Development Environment
+# Docker Compose configuration for running Flyte components locally
+#
+# Usage:
+#   docker-compose up -d          # Start all services
+#   docker-compose down           # Stop all services
+#   docker-compose logs -f        # View logs
+#   docker-compose build          # Rebuild images
+#
+# Access Points:
+#   - Flyte Console:  http://localhost:8080
+#   - Flyte Admin:    http://localhost:8088 (HTTP), localhost:8089 (gRPC)
+#   - MinIO Console:  http://localhost:9001
+#   - PostgreSQL:     localhost:5432
+
+version: '3.8'
+
+services:
+  # ===========================================================================
+  # Infrastructure Services
+  # ===========================================================================
+
+  postgres:
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
+    container_name: flyte-postgres
+    environment:
+      POSTGRES_USER: flyte
+      POSTGRES_PASSWORD: flyte
+      POSTGRES_DB: flyte
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flyte -d flyte"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - flyte-network
+    restart: unless-stopped
+
+  minio:
+    build:
+      context: ./docker/minio
+      dockerfile: Dockerfile
+    container_name: flyte-minio
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: miniostorage
+    ports:
+      - "9000:9000"   # API
+      - "9001:9001"   # Console
+    volumes:
+      - minio-data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - flyte-network
+    restart: unless-stopped
+
+  # MinIO bucket initialization
+  minio-init:
+    image: minio/mc:latest
+    container_name: flyte-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+        mc alias set flyte http://minio:9000 minio miniostorage;
+        mc mb flyte/flyte --ignore-existing;
+        mc anonymous set public flyte/flyte;
+        echo 'MinIO bucket initialized successfully';
+      "
+    networks:
+      - flyte-network
+
+  # ===========================================================================
+  # Flyte Control Plane
+  # ===========================================================================
+
+  flyteadmin:
+    build:
+      context: .
+      dockerfile: ./docker/flyteadmin/Dockerfile
+      args:
+        FLYTE_VERSION: v1.16.3
+    container_name: flyte-admin
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    ports:
+      - "8088:8088"   # HTTP API
+      - "8089:8089"   # gRPC API
+    volumes:
+      - ./config/flyteadmin.yaml:/etc/flyte/config/flyteadmin.yaml:ro
+    environment:
+      - FLYTE_ADMIN_CONFIG=/etc/flyte/config/flyteadmin.yaml
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8088/healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - flyte-network
+    restart: unless-stopped
+
+  datacatalog:
+    build:
+      context: .
+      dockerfile: ./docker/datacatalog/Dockerfile
+      args:
+        FLYTE_VERSION: v1.16.3
+    container_name: flyte-datacatalog
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    ports:
+      - "8090:8089"   # gRPC (mapped to avoid conflict)
+      - "8091:8080"   # HTTP
+    volumes:
+      - ./config/datacatalog.yaml:/etc/flyte/config/datacatalog.yaml:ro
+    environment:
+      - DATACATALOG_CONFIG=/etc/flyte/config/datacatalog.yaml
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - flyte-network
+    restart: unless-stopped
+
+  # ===========================================================================
+  # Flyte User Plane
+  # ===========================================================================
+
+  flyteconsole:
+    build:
+      context: ./docker/flyteconsole
+      dockerfile: Dockerfile
+      args:
+        FLYTE_CONSOLE_VERSION: v1.20.1
+    container_name: flyte-console
+    depends_on:
+      - flyteadmin
+    ports:
+      - "8080:8080"
+    environment:
+      - ADMIN_API_URL=http://flyteadmin:8088
+      - DISABLE_AUTH=1
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - flyte-network
+    restart: unless-stopped
+
+  # ===========================================================================
+  # Flyte Data Plane (requires Kubernetes)
+  # Note: FlytePropeller runs inside Kubernetes, not in Docker Compose
+  # For local development without K8s, use flytectl demo start
+  # ===========================================================================
+
+  # Uncomment below for Kubernetes-in-Docker setup with Kind
+  # kind-cluster:
+  #   image: docker:dind
+  #   container_name: flyte-kind
+  #   privileged: true
+  #   volumes:
+  #     - kind-data:/var/lib/docker
+  #   networks:
+  #     - flyte-network
+
+# ===========================================================================
+# Volumes
+# ===========================================================================
+volumes:
+  postgres-data:
+    driver: local
+  minio-data:
+    driver: local
+  # kind-data:
+  #   driver: local
+
+# ===========================================================================
+# Networks
+# ===========================================================================
+networks:
+  flyte-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

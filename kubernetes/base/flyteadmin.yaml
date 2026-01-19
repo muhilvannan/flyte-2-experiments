@@ -1,0 +1,175 @@
+# FlyteAdmin Deployment
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flyteadmin
+  namespace: flyte
+  labels:
+    app.kubernetes.io/name: flyteadmin
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flyteadmin
+  labels:
+    app.kubernetes.io/name: flyteadmin
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - namespaces
+      - resourcequotas
+      - secrets
+    verbs:
+      - create
+      - get
+      - list
+      - patch
+      - update
+  - apiGroups:
+      - ""
+    resources:
+      - pods
+      - services
+      - configmaps
+      - events
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - flyte.lyft.com
+    resources:
+      - flyteworkflows
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - delete
+      - patch
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flyteadmin
+  labels:
+    app.kubernetes.io/name: flyteadmin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flyteadmin
+subjects:
+  - kind: ServiceAccount
+    name: flyteadmin
+    namespace: flyte
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flyte-admin
+  namespace: flyte
+  labels:
+    app.kubernetes.io/name: flyteadmin
+    app.kubernetes.io/component: control-plane
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: flyteadmin
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: flyteadmin
+    spec:
+      serviceAccountName: flyteadmin
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:1.36
+          command:
+            - /bin/sh
+            - -c
+            - |
+              until nc -z flyte-postgres 5432; do
+                echo "Waiting for PostgreSQL..."
+                sleep 5
+              done
+              echo "PostgreSQL is ready"
+        - name: wait-for-minio
+          image: busybox:1.36
+          command:
+            - /bin/sh
+            - -c
+            - |
+              until nc -z flyte-minio 9000; do
+                echo "Waiting for MinIO..."
+                sleep 5
+              done
+              echo "MinIO is ready"
+      containers:
+        - name: flyteadmin
+          image: cr.flyte.org/flyteorg/flyteadmin:v1.16.3
+          imagePullPolicy: IfNotPresent
+          command:
+            - flyteadmin
+            - serve
+            - --config
+            - /etc/flyte/config/flyteadmin.yaml
+          ports:
+            - containerPort: 8088
+              name: http
+            - containerPort: 8089
+              name: grpc
+            - containerPort: 10254
+              name: profiler
+          volumeMounts:
+            - name: config
+              mountPath: /etc/flyte/config
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /healthcheck
+              port: 8088
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthcheck
+              port: 8088
+            initialDelaySeconds: 30
+            periodSeconds: 5
+      volumes:
+        - name: config
+          configMap:
+            name: flyte-admin-config
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flyte-admin
+  namespace: flyte
+  labels:
+    app.kubernetes.io/name: flyteadmin
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8088
+      targetPort: 8088
+      name: http
+    - port: 8089
+      targetPort: 8089
+      name: grpc
+  selector:
+    app.kubernetes.io/name: flyteadmin

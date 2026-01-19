@@ -1,0 +1,74 @@
+# Kind Cluster Configuration for Flyte
+# Creates a Kubernetes cluster in Docker with proper port mappings
+#
+# Usage: kind create cluster --config kind-config.yaml --name flyte
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+
+# Cluster name
+name: flyte
+
+# Networking configuration
+networking:
+  # API server port (avoid 6443 if Docker Desktop K8s is enabled)
+  apiServerPort: 6550
+  # Pod subnet
+  podSubnet: "10.244.0.0/16"
+  # Service subnet
+  serviceSubnet: "10.96.0.0/12"
+
+# Feature gates
+featureGates:
+  # Enable TTL controller for job cleanup
+  TTLAfterFinished: true
+
+# Nodes configuration
+nodes:
+  # Control plane node
+  - role: control-plane
+    image: kindest/node:v1.29.0
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      # Flyte Console
+      - containerPort: 30080
+        hostPort: 30080
+        protocol: TCP
+      # FlyteAdmin HTTP
+      - containerPort: 30088
+        hostPort: 30088
+        protocol: TCP
+      # FlyteAdmin gRPC
+      - containerPort: 30089
+        hostPort: 30089
+        protocol: TCP
+      # MinIO API
+      - containerPort: 30900
+        hostPort: 30900
+        protocol: TCP
+      # MinIO Console
+      - containerPort: 30901
+        hostPort: 30901
+        protocol: TCP
+      # PostgreSQL
+      - containerPort: 30432
+        hostPort: 30432
+        protocol: TCP
+      # Docker Registry
+      - containerPort: 30500
+        hostPort: 30500
+        protocol: TCP
+
+  # Worker node (optional - uncomment for multi-node cluster)
+  # - role: worker
+  #   image: kindest/node:v1.29.0
+
+# Container runtime configuration
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry.mirrors."localhost:30500"]
+      endpoint = ["http://localhost:30500"]

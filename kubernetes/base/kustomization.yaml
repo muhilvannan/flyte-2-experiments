@@ -1,0 +1,20 @@
+# Kustomization for Flyte base deployment
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: flyte
+
+resources:
+  - namespace.yaml
+  - flyte-crd.yaml
+  - configmap.yaml
+  - postgres.yaml
+  - minio.yaml
+  - flyteadmin.yaml
+  - datacatalog.yaml
+  - flytepropeller.yaml
+  - flyteconsole.yaml
+
+commonLabels:
+  app.kubernetes.io/part-of: flyte
+  app.kubernetes.io/managed-by: kustomize

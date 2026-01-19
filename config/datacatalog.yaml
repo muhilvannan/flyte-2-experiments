@@ -1,0 +1,39 @@
+# Datacatalog Configuration
+# Artifact storage and caching service
+
+datacatalog:
+  storage-prefix: "metadata/datacatalog"
+  metrics-scope: datacatalog
+  profiler-port: 10254
+  heartbeat-grace-period-multiplier: 3
+
+application:
+  grpcPort: 8089
+  httpPort: 8080
+  grpcServerReflection: true
+
+database:
+  postgres:
+    host: postgres
+    port: 5432
+    dbname: datacatalog
+    username: flyte
+    password: flyte
+    options: "sslmode=disable"
+
+storage:
+  type: minio
+  connection:
+    endpoint: http://minio:9000
+    access-key: minio
+    secret-key: miniostorage
+    region: us-east-1
+    disable-ssl: true
+  container: flyte
+  cache:
+    max_size_mbs: 100
+    target_gc_percent: 70
+
+logger:
+  show-source: true
+  level: 4

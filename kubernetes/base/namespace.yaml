@@ -1,0 +1,8 @@
+# Flyte Namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: flyte
+  labels:
+    app.kubernetes.io/name: flyte
+    app.kubernetes.io/part-of: flyte

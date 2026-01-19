@@ -1,0 +1,74 @@
+# FlytePropeller Configuration
+# Data plane workflow execution engine
+
+propeller:
+  rawoutput-prefix: "s3://flyte/raw"
+  metadata-prefix: "metadata/propeller"
+  workers: 4
+  workflow-reeval-duration: 30s
+  downstream-eval-duration: 30s
+  limit-namespace: "all"
+  prof-port: 10254
+  metrics-prefix: flyte
+  enable-admin-launcher: true
+  leader-election:
+    enabled: false
+    lock-config-map:
+      name: propeller-leader
+      namespace: flyte
+  queue:
+    type: batch
+    batching-interval: 2s
+    batch-size: -1
+    queue:
+      type: maxof
+      rate: 100
+      capacity: 1000
+      base-delay: 5s
+      max-delay: 120s
+    sub-queue:
+      type: bucket
+      rate: 10
+      capacity: 100
+
+plugins:
+  k8s:
+    default-env-vars:
+      - FLYTE_AWS_ENDPOINT: "http://minio:9000"
+      - FLYTE_AWS_ACCESS_KEY_ID: "minio"
+      - FLYTE_AWS_SECRET_ACCESS_KEY: "miniostorage"
+    default-cpus: 100m
+    default-memory: 100Mi
+
+admin:
+  endpoint: dns:///flyteadmin:8089
+  insecure: true
+
+catalog-cache:
+  endpoint: dns:///datacatalog:8089
+  insecure: true
+  type: datacatalog
+
+storage:
+  type: minio
+  connection:
+    endpoint: http://minio:9000
+    access-key: minio
+    secret-key: miniostorage
+    region: us-east-1
+    disable-ssl: true
+  container: flyte
+
+tasks:
+  task-plugins:
+    enabled-plugins:
+      - container
+      - sidecar
+      - k8s-array
+    default-for-task-types:
+      container: container
+      container_array: k8s-array
+
+logger:
+  show-source: true
+  level: 4

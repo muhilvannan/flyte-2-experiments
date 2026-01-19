@@ -1,0 +1,86 @@
+# FlyteAdmin Configuration
+# Control plane service configuration
+
+server:
+  httpPort: 8088
+  grpcPort: 8089
+  grpcServerReflection: true
+  security:
+    secure: false
+    useAuth: false
+    allowCors: true
+    allowedOrigins:
+      - "*"
+
+flyteadmin:
+  roleNameKey: "iam.amazonaws.com/role"
+  profilerPort: 10254
+  metricsScope: "flyte:"
+  metadataStoragePrefix:
+    - "metadata"
+    - "admin"
+  eventVersion: 2
+  asyncEventsBufferSize: 100
+
+database:
+  postgres:
+    host: postgres
+    port: 5432
+    dbname: flyteadmin
+    username: flyte
+    password: flyte
+    options: "sslmode=disable"
+
+storage:
+  type: minio
+  connection:
+    endpoint: http://minio:9000
+    access-key: minio
+    secret-key: miniostorage
+    region: us-east-1
+    disable-ssl: true
+  container: flyte
+  cache:
+    max_size_mbs: 100
+    target_gc_percent: 70
+
+remoteData:
+  region: us-east-1
+  scheme: local
+  signedUrls:
+    durationMinutes: 3
+
+notifications:
+  type: local
+
+# Task execution configuration
+task_resources:
+  defaults:
+    cpu: 100m
+    memory: 200Mi
+    storage: 100Mi
+  limits:
+    cpu: 2
+    memory: 2Gi
+    storage: 2Gi
+    gpu: 1
+
+# Cluster resources
+cluster_resources:
+  templatePath: "/etc/flyte/config/cluster-resources"
+  standaloneDeployment: false
+  refreshInterval: 1m
+
+# Domains configuration
+domains:
+  - id: development
+    name: development
+  - id: staging
+    name: staging
+  - id: production
+    name: production
+
+# Logger configuration
+logger:
+  show-source: true
+  level: 4

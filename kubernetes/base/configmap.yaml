@@ -1,0 +1,175 @@
+# Flyte ConfigMaps
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flyte-admin-config
+  namespace: flyte
+  labels:
+    app.kubernetes.io/name: flyteadmin
+data:
+  flyteadmin.yaml: |
+    server:
+      httpPort: 8088
+      grpcPort: 8089
+      grpcServerReflection: true
+      security:
+        secure: false
+        useAuth: false
+        allowCors: true
+        allowedOrigins:
+          - "*"
+    flyteadmin:
+      roleNameKey: "iam.amazonaws.com/role"
+      profilerPort: 10254
+      metricsScope: "flyte:"
+      metadataStoragePrefix:
+        - "metadata"
+        - "admin"
+      eventVersion: 2
+    database:
+      postgres:
+        host: flyte-postgres
+        port: 5432
+        dbname: flyteadmin
+        username: flyte
+        password: flyte
+        options: "sslmode=disable"
+    storage:
+      type: minio
+      connection:
+        endpoint: http://flyte-minio:9000
+        access-key: minio
+        secret-key: miniostorage
+        region: us-east-1
+        disable-ssl: true
+      container: flyte
+    remoteData:
+      region: us-east-1
+      scheme: local
+      signedUrls:
+        durationMinutes: 3
+    notifications:
+      type: local
+    task_resources:
+      defaults:
+        cpu: 100m
+        memory: 200Mi
+      limits:
+        cpu: 2
+        memory: 2Gi
+    domains:
+      - id: development
+        name: development
+      - id: staging
+        name: staging
+      - id: production
+        name: production
+    logger:
+      show-source: true
+      level: 4
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flyte-propeller-config
+  namespace: flyte
+  labels:
+    app.kubernetes.io/name: flytepropeller
+data:
+  flytepropeller.yaml: |
+    propeller:
+      rawoutput-prefix: "s3://flyte/raw"
+      metadata-prefix: "metadata/propeller"
+      workers: 4
+      workflow-reeval-duration: 30s
+      downstream-eval-duration: 30s
+      limit-namespace: "all"
+      prof-port: 10254
+      metrics-prefix: flyte
+      enable-admin-launcher: true
+      leader-election:
+        enabled: true
+        lock-config-map:
+          name: propeller-leader
+          namespace: flyte
+      queue:
+        type: batch
+        batching-interval: 2s
+        batch-size: -1
+    plugins:
+      k8s:
+        default-env-vars:
+          - FLYTE_AWS_ENDPOINT: "http://flyte-minio:9000"
+          - FLYTE_AWS_ACCESS_KEY_ID: "minio"
+          - FLYTE_AWS_SECRET_ACCESS_KEY: "miniostorage"
+        default-cpus: 100m
+        default-memory: 100Mi
+    admin:
+      endpoint: dns:///flyte-admin:8089
+      insecure: true
+    catalog-cache:
+      endpoint: dns:///flyte-datacatalog:8089
+      insecure: true
+      type: datacatalog
+    storage:
+      type: minio
+      connection:
+        endpoint: http://flyte-minio:9000
+        access-key: minio
+        secret-key: miniostorage
+        region: us-east-1
+        disable-ssl: true
+      container: flyte
+    tasks:
+      task-plugins:
+        enabled-plugins:
+          - container
+          - sidecar
+          - k8s-array
+        default-for-task-types:
+          container: container
+          container_array: k8s-array
+    logger:
+      show-source: true
+      level: 4
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flyte-datacatalog-config
+  namespace: flyte
+  labels:
+    app.kubernetes.io/name: datacatalog
+data:
+  datacatalog.yaml: |
+    datacatalog:
+      storage-prefix: "metadata/datacatalog"
+      metrics-scope: datacatalog
+      profiler-port: 10254
+    application:
+      grpcPort: 8089
+      httpPort: 8080
+      grpcServerReflection: true
+    database:
+      postgres:
+        host: flyte-postgres
+        port: 5432
+        dbname: datacatalog
+        username: flyte
+        password: flyte
+        options: "sslmode=disable"
+    storage:
+      type: minio
+      connection:
+        endpoint: http://flyte-minio:9000
+        access-key: minio
+        secret-key: miniostorage
+        region: us-east-1
+        disable-ssl: true
+      container: flyte
+    logger:
+      show-source: true
+      level: 4
