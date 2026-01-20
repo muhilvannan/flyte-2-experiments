@@ -65,7 +65,7 @@ Local development environment for Flyte 2 on Kubernetes in Docker.
 
 | Image | Version | Purpose | Ports |
 |-------|---------|---------|-------|
-| `postgres` | 15-bullseye | Database | 5432 |
+| `postgres` | 15-bookworm | Database | 5432 |
 | `minio/minio` | latest | S3-compatible storage | 9000 (API), 9001 (Console) |
 | `minio/mc` | latest | MinIO client (init) | - |
 
@@ -80,8 +80,12 @@ Local development environment for Flyte 2 on Kubernetes in Docker.
 ## Quick Start
 
 ```bash
-# Docker Compose
-make docker-up
+# Docker Compose (uses pre-built official images)
+make docker-pull   # Pull images first
+make docker-up     # Start services
+
+# Or all-in-one:
+make all-docker
 
 # Kubernetes (Kind)
 make all-kind
@@ -100,15 +104,14 @@ make all-kind
 ## Pull Images
 
 ```bash
-# Core Flyte images
+# Using Makefile (recommended)
+make docker-pull
+
+# Or manually:
 docker pull cr.flyte.org/flyteorg/flyteadmin:v1.16.3
-docker pull cr.flyte.org/flyteorg/flytepropeller:v1.16.3
 docker pull cr.flyte.org/flyteorg/datacatalog:v1.16.3
 docker pull cr.flyte.org/flyteorg/flyteconsole:v1.20.1
-docker pull cr.flyte.org/flyteorg/flytecopilot:v1.16.3
-
-# Infrastructure
-docker pull postgres:15-bullseye
+docker pull postgres:15-bookworm
 docker pull minio/minio:latest
 docker pull minio/mc:latest
 
@@ -120,8 +123,10 @@ docker pull kindest/node:v1.29.0
 
 ```bash
 make help          # Show all commands
+make docker-pull   # Pull required images
 make docker-up     # Start with Docker Compose
 make docker-down   # Stop Docker Compose
+make all-docker    # Pull + start (recommended)
 make all-kind      # Deploy to Kind cluster
 make kind-delete   # Delete Kind cluster
 make clean         # Clean everything

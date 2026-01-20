@@ -5,7 +5,6 @@
 #   docker-compose up -d          # Start all services
 #   docker-compose down           # Stop all services
 #   docker-compose logs -f        # View logs
-#   docker-compose build          # Rebuild images
 #
 # Access Points:
 #   - Flyte Console:  http://localhost:8080
@@ -21,20 +20,19 @@ services:
   # ===========================================================================
 
   postgres:
-    build:
-      context: ./docker/postgres
-      dockerfile: Dockerfile
+    image: postgres:15-bookworm
     container_name: flyte-postgres
     environment:
       POSTGRES_USER: flyte
       POSTGRES_PASSWORD: flyte
-      POSTGRES_DB: flyte
+      POSTGRES_DB: flyteadmin
     ports:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U flyte -d flyte"]
+      test: ["CMD-SHELL", "pg_isready -U flyte -d flyteadmin"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -44,9 +42,7 @@ services:
     restart: unless-stopped
 
   minio:
-    build:
-      context: ./docker/minio
-      dockerfile: Dockerfile
+    image: minio/minio:latest
     container_name: flyte-minio
     environment:
       MINIO_ROOT_USER: minio
@@ -85,15 +81,11 @@ services:
       - flyte-network
 
   # ===========================================================================
-  # Flyte Control Plane
+  # Flyte Control Plane (using official images)
   # ===========================================================================
 
   flyteadmin:
-    build:
-      context: .
-      dockerfile: ./docker/flyteadmin/Dockerfile
-      args:
-        FLYTE_VERSION: v1.16.3
+    image: cr.flyte.org/flyteorg/flyteadmin:v1.16.3
     container_name: flyte-admin
     depends_on:
       postgres:
@@ -105,8 +97,11 @@ services:
       - "8089:8089"   # gRPC API
     volumes:
       - ./config/flyteadmin.yaml:/etc/flyte/config/flyteadmin.yaml:ro
-    environment:
-      - FLYTE_ADMIN_CONFIG=/etc/flyte/config/flyteadmin.yaml
+    command:
+      - flyteadmin
+      - --config
+      - /etc/flyte/config/flyteadmin.yaml
+      - serve
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8088/healthcheck"]
       interval: 30s
@@ -118,11 +113,7 @@ services:
     restart: unless-stopped
 
   datacatalog:
-    build:
-      context: .
-      dockerfile: ./docker/datacatalog/Dockerfile
-      args:
-        FLYTE_VERSION: v1.16.3
+    image: cr.flyte.org/flyteorg/datacatalog:v1.16.3
     container_name: flyte-datacatalog
     depends_on:
       postgres:
@@ -134,8 +125,11 @@ services:
       - "8091:8080"   # HTTP
     volumes:
       - ./config/datacatalog.yaml:/etc/flyte/config/datacatalog.yaml:ro
-    environment:
-      - DATACATALOG_CONFIG=/etc/flyte/config/datacatalog.yaml
+    command:
+      - datacatalog
+      - --config
+      - /etc/flyte/config/datacatalog.yaml
+      - serve
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/healthcheck"]
       interval: 30s
@@ -151,11 +145,7 @@ services:
   # ===========================================================================
 
   flyteconsole:
-    build:
-      context: ./docker/flyteconsole
-      dockerfile: Dockerfile
-      args:
-        FLYTE_CONSOLE_VERSION: v1.20.1
+    image: cr.flyte.org/flyteorg/flyteconsole:v1.20.1
     container_name: flyte-console
     depends_on:
       - flyteadmin
@@ -175,20 +165,10 @@ services:
     restart: unless-stopped
 
   # ===========================================================================
-  # Flyte Data Plane (requires Kubernetes)
-  # Note: FlytePropeller runs inside Kubernetes, not in Docker Compose
-  # For local development without K8s, use flytectl demo start
+  # Flyte Data Plane
+  # Note: FlytePropeller requires Kubernetes to run
+  # For full local setup, use: flytectl demo start
   # ===========================================================================
-
-  # Uncomment below for Kubernetes-in-Docker setup with Kind
-  # kind-cluster:
-  #   image: docker:dind
-  #   container_name: flyte-kind
-  #   privileged: true
-  #   volumes:
-  #     - kind-data:/var/lib/docker
-  #   networks:
-  #     - flyte-network
 
 # ===========================================================================
 # Volumes
@@ -198,8 +178,6 @@ volumes:
     driver: local
   minio-data:
     driver: local
-  # kind-data:
-  #   driver: local
 
 # ===========================================================================
 # Networks

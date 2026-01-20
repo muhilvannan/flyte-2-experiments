@@ -8,7 +8,7 @@
 # - Memoization of task results
 
 ARG FLYTE_VERSION=v1.16.3
-ARG GO_VERSION=1.22
+ARG GO_VERSION=1.24
 
 # =============================================================================
 # Stage 1: Builder - Compile Datacatalog from source

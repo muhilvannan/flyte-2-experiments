@@ -135,11 +135,11 @@ flyte-2-experiments/
 # Install dependencies
 make install-deps
 
-# Build and start all services
+# Pull images and start all services
 make all-docker
 
 # Or step by step:
-make docker-build
+make docker-pull
 make docker-up
 
 # View logs
@@ -218,11 +218,12 @@ flytectl demo teardown
 make help                    # Show all available commands
 
 # Docker Compose
-make docker-build           # Build all Docker images
+make docker-pull            # Pull all required Docker images
 make docker-up              # Start services
 make docker-down            # Stop services
 make docker-logs            # View all logs
 make docker-clean           # Remove all resources and volumes
+make all-docker             # Pull images and start (recommended)
 
 # Kubernetes (Kind)
 make kind-create            # Create Kind cluster
@@ -231,13 +232,7 @@ make kind-delete            # Delete cluster
 make kind-status            # Show deployment status
 make kind-logs              # View Flyte logs
 make kind-port-forward      # Port forward services
-
-# Build Custom Images
-make build-admin            # Build FlyteAdmin image
-make build-propeller        # Build FlytePropeller image
-make build-datacatalog      # Build Datacatalog image
-make build-console          # Build FlyteConsole image
-make build-all              # Build all images
+make all-kind               # Create cluster and deploy (recommended)
 
 # Testing
 make test                   # Run deployment tests
@@ -397,6 +392,63 @@ pyflyte run --remote workflows/my_workflow.py my_task
 
 # Using flytectl
 flytectl create execution --project my-project --domain development -n my-workflow
+```
+
+---
+
+## FlyteAdmin REST API
+
+### OpenAPI/Swagger Spec
+
+The full OpenAPI specification is available at:
+```
+https://raw.githubusercontent.com/flyteorg/flyte/master/flyteidl/gen/pb-go/gateway/flyteidl/service/admin.swagger.json
+```
+
+### Base URL
+
+```
+http://localhost:8088/api/v1/
+```
+
+### Key Endpoints
+
+| Category | Endpoint | Method | Description |
+|----------|----------|--------|-------------|
+| **Health** | `/healthcheck` | GET | Health check |
+| **Projects** | `/projects` | GET | List all projects |
+| | `/projects` | POST | Register a project |
+| | `/projects/{id}` | GET | Get project details |
+| **Workflows** | `/workflows/{project}/{domain}` | GET | List workflows |
+| | `/workflows/{project}/{domain}/{name}/{version}` | GET | Get workflow |
+| **Tasks** | `/tasks/{project}/{domain}` | GET | List tasks |
+| | `/tasks/{project}/{domain}/{name}/{version}` | GET | Get task |
+| **Executions** | `/executions` | POST | Create execution |
+| | `/executions/{project}/{domain}` | GET | List executions |
+| | `/executions/{project}/{domain}/{name}` | GET | Get execution |
+| | `/executions/{project}/{domain}/{name}` | DELETE | Terminate execution |
+| **Launch Plans** | `/launch_plans/{project}/{domain}` | GET | List launch plans |
+| | `/launch_plans` | POST | Create launch plan |
+| **Events** | `/events/workflows` | POST | Create workflow event |
+| | `/events/tasks` | POST | Create task event |
+
+### Example API Calls
+
+```bash
+# Health check
+curl http://localhost:8088/healthcheck
+
+# List projects
+curl http://localhost:8088/api/v1/projects
+
+# Get specific project
+curl http://localhost:8088/api/v1/projects/flytesnacks
+
+# List executions in a project/domain
+curl http://localhost:8088/api/v1/executions/flytesnacks/development
+
+# List workflows
+curl http://localhost:8088/api/v1/workflows/flytesnacks/development
 ```
 
 ---

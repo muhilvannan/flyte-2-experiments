@@ -62,9 +62,15 @@ install-flytectl: ## Install flytectl CLI
 # Docker Compose Commands
 # ==============================================================================
 
-docker-build: ## Build all Docker images
-	@echo "$(BLUE)Building Docker images...$(NC)"
-	docker-compose build
+docker-pull: ## Pull all required Docker images
+	@echo "$(BLUE)Pulling Flyte Docker images...$(NC)"
+	docker pull cr.flyte.org/flyteorg/flyteadmin:$(FLYTE_VERSION)
+	docker pull cr.flyte.org/flyteorg/datacatalog:$(FLYTE_VERSION)
+	docker pull cr.flyte.org/flyteorg/flyteconsole:$(FLYTE_CONSOLE_VERSION)
+	docker pull postgres:15-bookworm
+	docker pull minio/minio:latest
+	docker pull minio/mc:latest
+	@echo "$(GREEN)All images pulled!$(NC)"
 
 docker-up: ## Start Flyte using Docker Compose
 	@echo "$(BLUE)Starting Flyte with Docker Compose...$(NC)"
@@ -241,7 +247,7 @@ clean: docker-clean ## Clean all resources
 # Full Setup
 # ==============================================================================
 
-all-docker: docker-build docker-up ## Build and start with Docker Compose
+all-docker: docker-pull docker-up ## Pull images and start with Docker Compose
 	@echo "$(GREEN)Flyte is running with Docker Compose!$(NC)"
 
 all-kind: kind-create kind-deploy kind-status ## Create Kind cluster and deploy Flyte
